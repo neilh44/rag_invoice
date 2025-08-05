@@ -69,3 +69,5 @@ pip-log.txt
 
 #folder
 backup/
+chroma_db/
+logs/
