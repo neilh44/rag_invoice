@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>PDF Financial Extractor</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.6.2/axios.min.js"></script>
+    <style>
+        body { font-family: system-ui; margin: 0; background: #f5f5f5; }
+        .container { max-width: 1000px; margin: 2rem auto; padding: 0 1rem; }
+        .upload-section { 
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+        .file-input {
+            width: 100%;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            border: 2px dashed #ddd;
+            border-radius: 4px;
+        }
+        .actions-section {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .chat-messages {
+            height: 400px;
+            overflow-y: auto;
+            padding: 1.5rem;
+            border-bottom: 1px solid #eee;
+        }
+        .message {
+            margin-bottom: 1rem;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            max-width: 80%;
+        }
+        .user-message {
+            background: #e3f2fd;
+            margin-left: auto;
+        }
+        .assistant-message {
+            background: #f5f5f5;
+        }
+        .financial-message {
+            background: #e8f5e9;
+            max-width: 95%;
+        }
+        .input-area {
+            display: flex;
+            padding: 1rem;
+            gap: 0.5rem;
+        }
+        .input-area input {
+            flex: 1;
+            padding: 0.75rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .input-area button {
+            padding: 0.75rem 1.5rem;
+            background: #2196f3;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .input-area button:hover {
+            background: #1976d2;
+        }
+        .extract-button {
+            width: 100%;
+            padding: 0.75rem;
+            background: #4caf50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-bottom: 1rem;
+        }
+        .extract-button:hover {
+            background: #45a049;
+        }
+        .status {
+            margin: 1rem 0;
+            padding: 1rem;
+            border-radius: 4px;
+        }
+        .success { background: #e8f5e9; color: #2e7d32; }
+        .error { background: #ffebee; color: #c62828; }
+        .pre-formatted {
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>PDF Financial Extractor</h1>
+        
+        <div class="upload-section">
+            <h2>Upload Document</h2>
+            <form id="uploadForm">
+                <input type="file" id="documentFile" accept=".pdf" class="file-input" required>
+                <button type="submit">Process Document</button>
+            </form>
+            <div id="status" class="status" style="display: none;"></div>
+        </div>
+
+        <div id="actionsInterface" class="actions-section" style="display: none;">
+            <div class="chat-messages" id="chatMessages"></div>
+            <button class="extract-button" onclick="extractFinancials()">Extract Financial Metrics</button>
+            <div class="input-area">
+                <input type="text" id="userInput" placeholder="Ask a question about the document...">
+                <button onclick="sendMessage()">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let collectionName = null;
+
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData();
+            formData.append('file', document.getElementById('documentFile').files[0]);
+            
+            const status = document.getElementById('status');
+            status.style.display = 'block';
+            status.textContent = 'Processing document...';
+            status.className = 'status';
+            
+            try {
+                const response = await axios.post('/upload', formData);
+                collectionName = response.data.collection_name;
+                
+                status.textContent = 'Document processed successfully';
+                status.className = 'status success';
+                
+                document.getElementById('actionsInterface').style.display = 'block';
+                addMessage('Assistant', 'Document processed. You can now extract financial metrics or ask questions about the document.');
+            } catch (error) {
+                status.textContent = error.response?.data?.error || 'An error occurred';
+                status.className = 'status error';
+            }
+        });
+
+        async function sendMessage() {
+            const userInput = document.getElementById('userInput');
+            const message = userInput.value.trim();
+            
+            if (!message || !collectionName) return;
+            
+            addMessage('User', message);
+            userInput.value = '';
+
+            try {
+                const response = await axios.post('/query', {
+                    query: message,
+                    collection_name: collectionName
+                });
+                
+                addMessage('Assistant', response.data.answer);
+            } catch (error) {
+                addMessage('Assistant', 'Error processing your question.');
+            }
+        }
+
+        async function extractFinancials() {
+            if (!collectionName) return;
+            
+            addMessage('System', 'Extracting financial metrics...', 'financial-message');
+
+            try {
+                const response = await axios.post('/extract_financials', {
+                    collection_name: collectionName
+                });
+                
+                const formatted = JSON.stringify(response.data.metrics, null, 2);
+                addMessage('Financial Data', `✓ Financial metrics extracted:\n\n${formatted}`, 'financial-message pre-formatted');
+            } catch (error) {
+                const errorMsg = error.response?.data?.error || error.response?.data?.message || 'Error extracting financial data';
+                addMessage('System', `Error: ${errorMsg}`, 'financial-message');
+            }
+        }
+
+        function addMessage(sender, text, extraClass = '') {
+            const messagesDiv = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${sender.toLowerCase().replace(' ', '-')}-message ${extraClass}`;
+            messageDiv.textContent = text;
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        document.getElementById('userInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+    </script>
+</body>
+</html>

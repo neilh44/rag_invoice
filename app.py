@@ -15,8 +15,12 @@ financial_extractor = FinancialExtractor(vector_store)
 def index():
     return render_template('index.html')
 
+
 @app.route('/upload', methods=['POST'])
 def upload_file():
+    temp_path = None
+    markdown_path = None
+    
     if 'file' not in request.files:
         return jsonify({'error': 'No file uploaded'}), 400
         
@@ -40,10 +44,11 @@ def upload_file():
         return jsonify({'error': str(e)}), 500
     finally:
         # Clean up temporary files
-        if os.path.exists(temp_path):
+        if temp_path and os.path.exists(temp_path):
             os.remove(temp_path)
-        if os.path.exists(markdown_path):
-            os.remove(markdown_path)
+        if markdown_path and os.path.exists(markdown_path):
+            os.remove(markdown_path)  
+
 @app.route('/query', methods=['POST'])
 def query_document():
     try:
