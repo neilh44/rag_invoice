@@ -39,7 +39,7 @@ Ensure the following are installed on your system:
 3. **Environment Variables**
    Create a `.env` file in the root directory and add your Groq API key:
    ```
-   GROQ_API_KEY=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
+   GROQ_API_KEY=API_KEY
    ```
 
 4. **Start the Application**
